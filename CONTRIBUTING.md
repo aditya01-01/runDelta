@@ -20,6 +20,25 @@ rundelta --help
 
 Try the [order-counting example](README.md#try-it-with-the-included-example). The two algorithms should produce identical CSV files, even though stdout and the number of passes change.
 
+## Check the HTML report controls
+
+If you edit the report, run the search and expand/collapse tests from the
+repository root with your development environment active. Playwright is a
+Python package. Its Chromium browser is a separate download. Both are
+optional for CLI users.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python -m unittest tests.test_report_controls -v
+```
+
+Look for each test to end in `ok`, followed by a summary of `OK`.
+If the summary reports skipped tests, check that you installed
+Playwright with the same Python that runs the tests. If the browser
+executable is missing, rerun `python -m playwright install chromium`
+from that environment, especially after upgrading Playwright.
+
 ## Find your way around
 
 | Area | Files under `rundelta/` |
