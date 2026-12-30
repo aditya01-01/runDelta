@@ -92,6 +92,19 @@ Use `--name NAME` with both record and compare to maintain independent baselines
 
 Place runDelta options before `--`. Everything after it belongs to your program. runDelta launches the executable directly. For pipelines and shell built-ins, put your commands in a script and run the script with its interpreter. Use `--quiet` on record or compare to suppress live child output while still capturing it.
 
+### Terminal colors
+
+`compare` and `diff` highlight change labels and the `+` and `-` lines in a diff. The default, `--color auto`, uses color only when stdout is a terminal and `NO_COLOR` is unset or empty.
+
+Use `rundelta compare --color never` for plain text or `rundelta diff 1 2 --color always` to keep color in a pipe. Both override `NO_COLOR`. The setting only affects runDelta's comparison output. It leaves your program's output, saved runs, HTML reports and Markdown summaries alone.
+
+<details>
+<summary>View a terminal diff from the orders example</summary>
+
+![The orders example changes the stdout message and reduces passes from 300 to 1, with removed lines in red and added lines in green.](https://raw.githubusercontent.com/adityaprasad-01/runDelta/main/docs/terminal-colors.png)
+
+</details>
+
 ## Files and experiment metrics
 
 ```sh

@@ -18,6 +18,9 @@ from .runner import execute
 from .store import History
 
 
+COLORS = {"added": 32, "removed": 31, "changed": 33, "+": 32, "-": 31}
+
+
 def command_line(argv):
     return subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
 
@@ -46,6 +49,8 @@ def parse(args):
     diff.add_argument("before", type=int)
     diff.add_argument("after", type=int)
     for sub in (compare, diff):
+        sub.add_argument("--color", choices=("auto", "always", "never"), default="auto",
+                         help="color comparison output (default: auto, respects NO_COLOR)")
         sub.add_argument("--html", type=Path, help="write a standalone HTML report")
         sub.add_argument("--markdown", type=Path, metavar="PATH",
                          help="write a compact Markdown comparison to a .md file")
@@ -87,6 +92,15 @@ def show_history(db, limit=None):
 
 
 def show_diff(opts, before, after):
+    use_color = opts.color == "always" or (
+        opts.color == "auto" and sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    )
+
+    def style(text, key):
+        if use_color and key in COLORS:
+            return f"\x1b[{COLORS[key]}m{text}\x1b[0m"
+        return text
+
     items = changes(before, after)
     for run in (before, after):
         print(f"#{run['id']}  {command_line(run['argv'])}  "
@@ -97,9 +111,11 @@ def show_diff(opts, before, after):
               f"{delta(old, new, unit):>14}")
     print(f"\n{len(items)} output, file or exit changes")
     for change in items[:20]:
-        print(f"  {change.state:8} {change.name}  {change.detail.splitlines()[0]}")
-        for line in change.detail.splitlines()[1:13]:
-            print("    " + line[:180])
+        label = style(f"{change.state:8}", change.state)
+        summary, *lines = change.detail.splitlines()
+        print(f"  {label} {change.name}  {summary}")
+        for line in lines[:12]:
+            print("    " + style(line[:180], line[:1]))
     if len(items) > 20:
         print(f"  ... {len(items)-20} more. Use --html for all changes.")
     if before["watch"] != after["watch"] or before["metrics_path"] != after["metrics_path"]:

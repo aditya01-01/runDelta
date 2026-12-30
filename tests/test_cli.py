@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -19,8 +20,9 @@ class CliTest(unittest.TestCase):
         os.chdir(temp.name)
         self.command = ("--", sys.executable, "-c", "print('first')")
 
-    def invoke(self, *args, code=0):
+    def invoke(self, *args, code=0, tty=False):
         output = io.StringIO()
+        output.isatty = lambda: tty
         with redirect_stdout(output), redirect_stderr(output):
             result = main(list(args))
         self.assertEqual(result, code, output.getvalue())
@@ -47,6 +49,40 @@ class CliTest(unittest.TestCase):
             self.assertEqual(db.get(2)["argv"], list(self.command[1:]))
         self.assertIn("second", self.invoke("diff", "1", "3"))
         self.assertIn("first", self.invoke("history"))
+
+    def test_color_auto_and_overrides(self):
+        self.invoke("record", "--quiet", *self.command)
+        self.invoke("compare", "--quiet", "--", sys.executable, "-c", "print('second')")
+        diff = ("diff", "1", "2", "--fail-on-change")
+        with patch.dict(os.environ, NO_COLOR=""):
+            plain = self.invoke(*diff, code=1)
+            self.assertNotIn("\x1b", plain)
+            self.assertEqual(self.invoke(*diff, "--color", "auto", code=1), plain)
+            colored = self.invoke(*diff, tty=True, code=1)
+            self.assertIn("\x1b[31m-first\x1b[0m", colored)
+            self.assertIn("\x1b[32m+second\x1b[0m", colored)
+            self.assertEqual(re.sub(r"\x1b\[\d+m", "", colored), plain)
+            self.assertEqual(self.invoke(*diff, "--color", "never", tty=True, code=1), plain)
+        with patch.dict(os.environ, NO_COLOR="0"):
+            self.assertEqual(self.invoke(*diff, tty=True, code=1), plain)
+            self.assertEqual(self.invoke(*diff, "--color", "always", code=1), colored)
+
+    def test_compare_color_stays_out_of_history_and_reports(self):
+        Path("results").mkdir()
+        Path("results/before.txt").write_text("first")
+        self.invoke("record", "--quiet", "--watch", "results", *self.command)
+        Path("results/before.txt").rename("results/after.txt")
+        output = self.invoke("compare", "--quiet", "--color", "always", "--html", "view.html",
+                             "--markdown", "summary.md", "--", sys.executable, "-c", "print('second')")
+        self.assertIn("\x1b[33mchanged", output)
+        self.assertIn("\x1b[31mremoved", output)
+        self.assertIn("\x1b[32madded", output)
+        self.assertIn("\x1b[32m+second\x1b[0m", output)
+        self.assertNotIn("\x1b", Path("view.html").read_text(encoding="utf-8"))
+        self.assertNotIn("\x1b", Path("summary.md").read_text(encoding="utf-8"))
+        with History() as db:
+            self.assertEqual(db.get(2)["streams"]["stdout"]["text"].splitlines(), ["second"])
+        self.assertNotIn("\x1b", self.invoke("diff", "1", "2", "--color", "never"))
 
     def test_empty_history_keeps_hint_off_stdout(self):
         for args in (["history"], ["history", "--limit", "2"], ["history", "--limit", "5"]):
