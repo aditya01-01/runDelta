@@ -17,7 +17,7 @@ See the [changelog](CHANGELOG.md) for shipped features. Check the linked issue f
 
 ## Larger projects
 
-- [Design repeated benchmarks with warmups and median wall time](https://github.com/adityaprasad-01/runDelta/issues/9)
+- [Design repeated benchmarks with warmups and median wall time](https://github.com/adityaprasad-01/runDelta/issues/9) ([proposal](docs/benchmarks.md))
 - [Export a versioned JSON summary for CI](https://github.com/adityaprasad-01/runDelta/issues/8)
 
 For a new idea, describe a real command you run and the decision you want the comparison to support. See [Contributing](CONTRIBUTING.md).
